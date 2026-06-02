@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fuglar — Birds of Iceland</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --black: #0a0b0d;
+      --deep: #0f1318;
+      --surface: #161b22;
+      --border: #1e2730;
+      --muted: #2a3340;
+      --fog: #8a99aa;
+      --light: #c8d4de;
+      --white: #e8edf2;
+      --teal: #4a9e8e;
+      --teal-dim: #2a5e54;
+      --amber: #c8882a;
+      --amber-dim: #7a4e12;
+      --blue: #4a7ab5;
+      --blue-dim: #2a4a72;
+      --accent: #7eb8c8;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--black);
+      color: var(--light);
+      font-family: 'DM Mono', monospace;
+      font-weight: 300;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Grain overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 1000;
+      opacity: 0.4;
+    }
+
+    /* ── HEADER ── */
+    header {
+      padding: 3rem 2rem 2rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    header::after {
+      content: '';
+      position: absolute;
+      bottom: -1px;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: 0.3;
+    }
+
+    .site-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.65rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--fog);
+    }
+
+    .site-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(3rem, 8vw, 6rem);
+      font-weight: 300;
+      line-height: 0.9;
+      color: var(--white);
+      letter-spacing: -0.02em;
+    }
+
+    .site-title em {
+      font-style: italic;
+      color: var(--accent);
+    }
+
+    .site-subtitle {
+      font-size: 0.7rem;
+      color: var(--fog);
+      letter-spacing: 0.1em;
+      margin-top: 0.5rem;
+    }
+
+    /* ── CONTROLS ── */
+    .controls {
+      padding: 1.5rem 2rem;
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      background: var(--deep);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .search-wrap {
+      flex: 1;
+      min-width: 200px;
+      position: relative;
+    }
+
+    .search-wrap::before {
+      content: '⌕';
+      position: absolute;
+      left: 0.75rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--fog);
+      font-size: 1rem;
+      pointer-events: none;
+    }
+
+    input[type="search"] {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--light);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.7rem;
+      padding: 0.6rem 0.75rem 0.6rem 2rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input[type="search"]:focus { border-color: var(--accent); }
+    input[type="search"]::placeholder { color: var(--fog); }
+
+    .filter-btns {
+      display: flex;
+      gap: 0.4rem;
+      flex-wrap: wrap;
+    }
+
+    .filter-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--fog);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.6rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 0.4rem 0.75rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .filter-btn:hover { border-color: var(--fog); color: var(--light); }
+    .filter-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(126,184,200,0.05); }
+
+    .count {
+      font-size: 0.6rem;
+      color: var(--fog);
+      letter-spacing: 0.05em;
+      margin-left: auto;
+      white-space: nowrap;
+    }
+
+    /* ── GRID ── */
+    #gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 1px;
+      background: var(--border);
+      padding: 0;
+    }
+
+    /* ── CARD ── */
+    .card {
+      background: var(--deep);
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      animation: fadeIn 0.4s ease both;
+      transition: background 0.2s;
+    }
+
+    .card:hover { background: var(--surface); }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .card-img {
+      width: 100%;
+      aspect-ratio: 4/3;
+      object-fit: cover;
+      display: block;
+      filter: saturate(0.7) brightness(0.85);
+      transition: filter 0.3s;
+    }
+
+    .card:hover .card-img { filter: saturate(0.9) brightness(0.95); }
+
+    .card-img-placeholder {
+      width: 100%;
+      aspect-ratio: 4/3;
+      background: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--fog);
+      font-size: 0.6rem;
+      letter-spacing: 0.1em;
+    }
+
+    .card-body {
+      padding: 1rem 1rem 1.25rem;
+    }
+
+    .card-names {
+      display: flex;
+      flex-direction: column;
+      gap: 0.15rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .card-common {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.25rem;
+      font-weight: 400;
+      color: var(--white);
+      line-height: 1.1;
+    }
+
+    .card-icelandic {
+      font-size: 0.65rem;
+      color: var(--accent);
+      letter-spacing: 0.05em;
+    }
+
+    .card-scientific {
+      font-size: 0.6rem;
+      color: var(--fog);
+      font-style: italic;
+    }
+
+    .card-meta {
+      display: flex;
+      gap: 0.4rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      font-size: 0.55rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 0.2rem 0.5rem;
+      border: 1px solid;
+    }
+
+    .badge-breeding { color: var(--teal); border-color: var(--teal-dim); }
+    .badge-resident { color: var(--amber); border-color: var(--amber-dim); }
+    .badge-migrant  { color: var(--blue);  border-color: var(--blue-dim); }
+    .badge-visitor  { color: var(--fog);   border-color: var(--muted); }
+
+    .card-season {
+      font-size: 0.55rem;
+      color: var(--fog);
+      letter-spacing: 0.05em;
+    }
+
+    /* ── DETAIL OVERLAY ── */
+    #detail {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(10,11,13,0.96);
+      z-index: 500;
+      overflow-y: auto;
+      animation: overlayIn 0.25s ease;
+    }
+
+    @keyframes overlayIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    #detail.open { display: block; }
+
+    .detail-inner {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 2rem;
+      min-height: 100vh;
+    }
+
+    .detail-back {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.65rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--fog);
+      cursor: pointer;
+      border: none;
+      background: none;
+      font-family: 'DM Mono', monospace;
+      margin-bottom: 2rem;
+      transition: color 0.15s;
+    }
+
+    .detail-back:hover { color: var(--accent); }
+
+    .detail-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+      align-items: start;
+    }
+
+    @media (max-width: 640px) {
+      .detail-layout { grid-template-columns: 1fr; }
+    }
+
+    .detail-img-wrap { position: relative; }
+
+    .detail-img {
+      width: 100%;
+      aspect-ratio: 4/3;
+      object-fit: cover;
+      display: block;
+      filter: saturate(0.8);
+    }
+
+    .detail-credit {
+      font-size: 0.55rem;
+      color: var(--fog);
+      margin-top: 0.4rem;
+      letter-spacing: 0.05em;
+    }
+
+    .detail-info { display: flex; flex-direction: column; gap: 1.5rem; }
+
+    .detail-names { display: flex; flex-direction: column; gap: 0.3rem; }
+
+    .detail-common {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: clamp(2rem, 5vw, 3rem);
+      font-weight: 300;
+      color: var(--white);
+      line-height: 1;
+    }
+
+    .detail-icelandic {
+      font-size: 0.8rem;
+      color: var(--accent);
+      letter-spacing: 0.08em;
+    }
+
+    .detail-scientific {
+      font-size: 0.7rem;
+      color: var(--fog);
+      font-style: italic;
+    }
+
+    .detail-badges { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+    .detail-section { display: flex; flex-direction: column; gap: 0.4rem; }
+
+    .detail-label {
+      font-size: 0.55rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--fog);
+    }
+
+    .detail-text {
+      font-size: 0.72rem;
+      color: var(--light);
+      line-height: 1.7;
+      font-family: 'DM Mono', monospace;
+    }
+
+    .detail-full {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+      border-top: 1px solid var(--border);
+      padding-top: 1.5rem;
+    }
+
+    .detail-description {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 1.1rem;
+      font-weight: 300;
+      line-height: 1.7;
+      color: var(--light);
+    }
+
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    .tag {
+      font-size: 0.55rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 0.25rem 0.6rem;
+      border: 1px solid var(--border);
+      color: var(--fog);
+    }
+
+    .hotspots { display: flex; flex-direction: column; gap: 0.3rem; }
+
+    .hotspot {
+      font-size: 0.68rem;
+      color: var(--light);
+      padding: 0.4rem 0;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .hotspot::before {
+      content: '→';
+      color: var(--accent);
+      font-size: 0.7rem;
+    }
+
+    .inaturalist-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.6rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--accent);
+      text-decoration: none;
+      border: 1px solid var(--teal-dim);
+      padding: 0.5rem 1rem;
+      transition: all 0.15s;
+      width: fit-content;
+    }
+
+    .inaturalist-link:hover { background: rgba(74,158,142,0.1); border-color: var(--teal); }
+
+    /* ── EMPTY STATE ── */
+    #empty {
+      display: none;
+      padding: 4rem 2rem;
+      text-align: center;
+      color: var(--fog);
+      font-size: 0.7rem;
+      letter-spacing: 0.1em;
+    }
+
+    /* ── FOOTER ── */
+    footer {
+      padding: 2rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.6rem;
+      color: var(--fog);
+      letter-spacing: 0.05em;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    /* ── LOADING ── */
+    #loading {
+      padding: 4rem 2rem;
+      text-align: center;
+      color: var(--fog);
+      font-size: 0.65rem;
+      letter-spacing: 0.2em;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <span class="site-label">Field Guide · 20 Species</span>
+  <h1 class="site-title">Fuglar<br><em>Iceland</em></h1>
+  <p class="site-subtitle">64°N — A field guide to the birds of Iceland</p>
+</header>
+
+<div class="controls">
+  <div class="search-wrap">
+    <input type="search" id="search" placeholder="Search by name or habitat…" autocomplete="off">
+  </div>
+  <div class="filter-btns">
+    <button class="filter-btn active" data-filter="all">All</button>
+    <button class="filter-btn" data-filter="breeding">Breeding</button>
+    <button class="filter-btn" data-filter="resident">Resident</button>
+  </div>
+  <span class="count" id="count"></span>
+</div>
+
+<div id="loading">Loading species data…</div>
+<div id="gallery"></div>
+<div id="empty">No species match your search.</div>
+
+<div id="detail">
+  <div class="detail-inner">
+    <button class="detail-back" id="detail-back">← Back to gallery</button>
+    <div id="detail-content"></div>
+  </div>
+</div>
+
+<footer>
+  <span>Fuglar · Birds of Iceland · Field Guide</span>
+  <span>Images via Wikimedia Commons · Data sourced from IBP & BirdLife International</span>
+</footer>
+
+<script>
+  let allBirds = [];
+  let currentFilter = 'all';
+  let currentSearch = '';
+
+  // ── Load data ──
+  fetch('./birds.json')
+    .then(r => r.json())
+    .then(data => {
+      allBirds = data;
+      document.getElementById('loading').style.display = 'none';
+      render();
+    })
+    .catch(() => {
+      document.getElementById('loading').textContent = 'Failed to load species data.';
+    });
+
+  // ── Render gallery ──
+  function render() {
+    const q = currentSearch.toLowerCase();
+    const filtered = allBirds.filter(b => {
+      const matchesFilter = currentFilter === 'all' || b.status === currentFilter;
+      const matchesSearch = !q ||
+        b.commonName.toLowerCase().includes(q) ||
+        b.icelandicName.toLowerCase().includes(q) ||
+        b.scientificName.toLowerCase().includes(q) ||
+        b.habitat.some(h => h.toLowerCase().includes(q));
+      return matchesFilter && matchesSearch;
+    });
+
+    const gallery = document.getElementById('gallery');
+    const empty = document.getElementById('empty');
+    const count = document.getElementById('count');
+
+    gallery.innerHTML = '';
+    count.textContent = `${filtered.length} species`;
+
+    if (filtered.length === 0) {
+      empty.style.display = 'block';
+      return;
+    }
+    empty.style.display = 'none';
+
+    filtered.forEach((bird, i) => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.style.animationDelay = `${i * 0.03}s`;
+      card.innerHTML = `
+        <img class="card-img" src="${bird.imageUrl}" alt="${bird.commonName}"
+          onerror="this.outerHTML='<div class=\\'card-img-placeholder\\'>${bird.commonName}</div>'">
+        <div class="card-body">
+          <div class="card-names">
+            <span class="card-common">${bird.commonName}</span>
+            <span class="card-icelandic">${bird.icelandicName}</span>
+            <span class="card-scientific">${bird.scientificName}</span>
+          </div>
+          <div class="card-meta">
+            <span class="badge badge-${bird.status}">${bird.status}</span>
+            <span class="card-season">${bird.seasonality}</span>
+          </div>
+        </div>
+      `;
+      card.addEventListener('click', () => openDetail(bird));
+      gallery.appendChild(card);
+    });
+  }
+
+  // ── Detail view ──
+  function openDetail(bird) {
+    const content = document.getElementById('detail-content');
+    content.innerHTML = `
+      <div class="detail-layout">
+        <div class="detail-img-wrap">
+          <img class="detail-img" src="${bird.imageUrl}" alt="${bird.commonName}"
+            onerror="this.outerHTML='<div style=\\'aspect-ratio:4/3;background:var(--muted);display:flex;align-items:center;justify-content:center;color:var(--fog);font-size:0.6rem;\\'>${bird.commonName}</div>'">
+          <p class="detail-credit">${bird.imageCredit}</p>
+        </div>
+        <div class="detail-info">
+          <div class="detail-names">
+            <h2 class="detail-common">${bird.commonName}</h2>
+            <span class="detail-icelandic">${bird.icelandicName}</span>
+            <span class="detail-scientific">${bird.scientificName}</span>
+          </div>
+          <div class="detail-badges">
+            <span class="badge badge-${bird.status}">${bird.status}</span>
+          </div>
+          <div class="detail-section">
+            <span class="detail-label">Family</span>
+            <span class="detail-text">${bird.family}</span>
+          </div>
+          <div class="detail-section">
+            <span class="detail-label">Season</span>
+            <span class="detail-text">${bird.seasonality}</span>
+          </div>
+          <div class="detail-section">
+            <span class="detail-label">Size</span>
+            <span class="detail-text">${bird.size}</span>
+          </div>
+          <div class="detail-section">
+            <span class="detail-label">Identification</span>
+            <span class="detail-text">${bird.identificationTips}</span>
+          </div>
+        </div>
+        <div class="detail-full">
+          <div class="detail-section">
+            <span class="detail-label">About</span>
+            <p class="detail-description">${bird.description}</p>
+          </div>
+          <div class="detail-section">
+            <span class="detail-label">Habitat</span>
+            <div class="tags">
+              ${bird.habitat.map(h => `<span class="tag">${h}</span>`).join('')}
+            </div>
+          </div>
+          <div class="detail-section">
+            <span class="detail-label">Best spots in Iceland</span>
+            <div class="hotspots">
+              ${bird.birdingHotspots.map(s => `<div class="hotspot">${s}</div>`).join('')}
+            </div>
+          </div>
+          <a class="inaturalist-link" href="https://www.inaturalist.org/taxa/${bird.iNaturalistId}" target="_blank" rel="noopener">
+            View on iNaturalist →
+          </a>
+        </div>
+      </div>
+    `;
+
+    const detailEl = document.getElementById('detail');
+    detailEl.classList.add('open');
+    detailEl.scrollTop = 0;
+    history.pushState({ bird: bird.id }, '', `#/${bird.id}`);
+  }
+
+  function closeDetail() {
+    document.getElementById('detail').classList.remove('open');
+    history.pushState({}, '', '#');
+  }
+
+  document.getElementById('detail-back').addEventListener('click', closeDetail);
+
+  document.getElementById('detail').addEventListener('click', e => {
+    if (e.target === document.getElementById('detail')) closeDetail();
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeDetail();
+  });
+
+  // Handle hash routing on load
+  window.addEventListener('load', () => {
+    const hash = window.location.hash;
+    if (hash.startsWith('#/')) {
+      const id = hash.slice(2);
+      const bird = allBirds.find(b => b.id === id);
+      if (bird) openDetail(bird);
+    }
+  });
+
+  window.addEventListener('popstate', () => {
+    if (!window.location.hash || window.location.hash === '#') {
+      document.getElementById('detail').classList.remove('open');
+    }
+  });
+
+  // ── Controls ──
+  document.getElementById('search').addEventListener('input', e => {
+    currentSearch = e.target.value;
+    render();
+  });
+
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentFilter = btn.dataset.filter;
+      render();
+    });
+  });
+</script>
+</body>
+</html>
